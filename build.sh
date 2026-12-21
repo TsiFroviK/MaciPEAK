@@ -119,7 +119,7 @@ for archive in 0-31:2188055498 32-63:2184571701 64-95:2185456706 96-127:21844777
     128-159:2184371964 160-191:2187930586 192-207:1414356911; do
     bundle="PEAK_Data/StreamingAssets/maps/levels${archive%:*}.assetbundle"
     require_input "$bundle"
-    [ "$(stat -f %z "$game/$bundle")" = "${archive#*:}" ] || fail "Wrong size for $bundle. Verify PEAK 3.2.0 in Steam and copy the complete game folder."
+    [ "$(stat -Lf %z "$game/$bundle")" = "${archive#*:}" ] || fail "Wrong size for $bundle. Verify PEAK 3.2.0 in Steam and copy the complete game folder."
 done
 maps_hash=$(shasum -a 256 < "$data/StreamingAssets/maps/maps")
 [ "${maps_hash%% *}" = 7d3bfa61a9a8c0e45611ecf63b58479f2d0a0bed138c8b132a7d8be7153ca800 ] || fail 'Expected the original map catalog from Steam PEAK 3.2.0.'
