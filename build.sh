@@ -4,7 +4,7 @@ set -eu
 
 usage() {
     cat <<'EOF'
-MaciPEAK builds the Steam Windows release of PEAK 3.1.0 for macOS.
+MaciPEAK builds the Steam Windows release of PEAK 3.2.0 (BuildID 27441198) for macOS.
 Usage: sh build.sh --game WINDOWS_PEAK [--steam-library DIR | --output PATH] [options]
        sh build.sh --register-steam [--steam-library DIR]
        sh build.sh --unregister-steam [--steam-library DIR]
@@ -107,17 +107,22 @@ for level in 0 1 2 3 4; do
     done
     if [ "$level" != 2 ]; then require_input "PEAK_Data/sharedassets$level.resource"; fi
 done
-# The seven Steam archives cover all 208 maps. A partial copy would otherwise
-# silently produce an app that fails only when the missing map range is selected.
-for range in 0-31 32-63 64-95 96-127 128-159 160-191 192-207; do
-    require_input "PEAK_Data/StreamingAssets/maps/levels$range.assetbundle"
-done
 # The map-loader change relies on the exact managed gameplay assembly. Reject
 # incompatible Steam updates before downloading the Unity player and build tools.
 version=$(LC_ALL=C sed -nE '1s/^([0-9]+\.[0-9]+\.[0-9]+)([^0-9.].*)?$/\1/p' "$game/version.txt")
-[ "$version" = 3.1.0 ] || fail "Unsupported PEAK version: ${version:-unknown}. Expected Steam PEAK 3.1.0 (BuildID 26542162)."
+[ "$version" = 3.2.0 ] || fail "Unsupported PEAK version: ${version:-unknown}. Expected Steam PEAK 3.2.0 (BuildID 27441198)."
 game_hash=$(shasum -a 256 < "$data/Managed/Assembly-CSharp.dll")
-[ "${game_hash%% *}" = a3643f11dc444d86491270b224c0a0caf9126a10b26731feb97fc85ad1d82038 ] || fail 'Unsupported Assembly-CSharp.dll. Use an unmodified Windows copy of Steam PEAK 3.1.0 (BuildID 26542162).'
+[ "${game_hash%% *}" = c1335179372694dcbbfaa36438faab06c78507cdc101232bddd38f3b05caff6b ] || fail 'Unsupported Assembly-CSharp.dll. Use an unmodified Windows copy of Steam PEAK 3.2.0 (BuildID 27441198).'
+# All seven archives changed in 3.2.0 but retained their filenames. Check the
+# depot sizes so a partial update is caught without a second 14 GB read.
+for archive in 0-31:2188055498 32-63:2184571701 64-95:2185456706 96-127:2184477742 \
+    128-159:2184371964 160-191:2187930586 192-207:1414356911; do
+    bundle="PEAK_Data/StreamingAssets/maps/levels${archive%:*}.assetbundle"
+    require_input "$bundle"
+    [ "$(stat -f %z "$game/$bundle")" = "${archive#*:}" ] || fail "Wrong size for $bundle. Verify PEAK 3.2.0 in Steam and copy the complete game folder."
+done
+maps_hash=$(shasum -a 256 < "$data/StreamingAssets/maps/maps")
+[ "${maps_hash%% *}" = 7d3bfa61a9a8c0e45611ecf63b58479f2d0a0bed138c8b132a7d8be7153ca800 ] || fail 'Expected the original map catalog from Steam PEAK 3.2.0.'
 steam_install=no
 if [ -z "$output" ]; then
     require_apple_tools

@@ -20,7 +20,7 @@ installer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(installer)
 
 
-def catalog(version=41, mac=False, build="26542162", oses="windows", extended="", legacy=False):
+def catalog(version=41, mac=False, build=info.SUPPORTED_BUILD, oses="windows", extended="", legacy=False):
     keys = []
     def kv(entries):
         data = bytearray()
@@ -135,7 +135,7 @@ class LibraryTests(unittest.TestCase):
         (self.app / "Contents/MacOS/PEAK").write_bytes(b"sample")
         (self.app / "Contents/Info.plist").write_bytes(plistlib.dumps({
             "CFBundleExecutable": "PEAK", "CFBundleIdentifier": "local.peak.macport",
-            "CFBundleShortVersionString": "3.1.0",
+            "CFBundleShortVersionString": installer.SUPPORTED_VERSION,
         }))
         self.files = [self.steam / "config/libraryfolders.vdf", self.steam / "steamapps/libraryfolders.vdf"]
         for path in self.files:
@@ -196,6 +196,37 @@ class LibraryTests(unittest.TestCase):
         snapshots = list((self.lib / ".macipeak-steam-backup").glob("*appmanifest_*"))
         self.assertCountEqual([path.read_bytes() for path in snapshots], manifests)
 
+    def test_upgrades_only_a_previous_native_install_after_rebuilding(self):
+        self.apply()
+        marker = self.app.parent / installer.MARKER
+        previous = self.manifest.read_bytes().replace(info.SUPPORTED_BUILD.encode(), installer.PREVIOUS_BUILD.encode())
+        self.manifest.write_bytes(previous)
+        marker.unlink()
+        with self.assertRaisesRegex(ValueError, "pending or different build"):
+            self.apply()
+        marker.write_bytes(installer.MARKER_CONTENT)
+        self.manifest.write_bytes(previous.replace(b'"StateFlags" "4"', b'"StateFlags" "4"\n "InstalledDepots" { "3527291" {} }'))
+        with self.assertRaisesRegex(ValueError, "pending or different build"):
+            self.apply()
+        self.manifest.write_bytes(previous)
+        plist = self.app / "Contents/Info.plist"
+        current = plist.read_bytes()
+        plist.write_bytes(current.replace(installer.SUPPORTED_VERSION.encode(), b"3.1.0"))
+        with self.assertRaisesRegex(ValueError, "backup folder"):
+            self.apply()
+        self.assertEqual(self.manifest.read_bytes(), previous)
+        plist.write_bytes(current)
+        binary = self.app / "Contents/MacOS/PEAK"
+        binary.write_bytes(b"rebuilt application")
+        size = len(current) + binary.stat().st_size
+        for state in (previous, previous.replace(b'"StateFlags" "4"', b'"StateFlags" "518"')):
+            self.manifest.write_bytes(state)
+            self.apply()
+            self.assertEqual(self.manifest.read_bytes(), installer.new_manifest(size))
+            for path in self.files:
+                _, libraries = installer.read_libraries(path.read_bytes())
+                self.assertEqual(libraries[self.lib][1]["apps"][0][installer.APP][0], str(size))
+
     def test_refuses_to_reset_stock_pending_manifest_or_other_build(self):
         pending = installer.new_manifest(22).replace(b'"StateFlags" "4"', b'"StateFlags" "6"')
         self.manifest.write_bytes(pending)
@@ -203,7 +234,7 @@ class LibraryTests(unittest.TestCase):
             self.apply()
         self.assertEqual(self.manifest.read_bytes(), pending)
         (self.app.parent / installer.MARKER).write_bytes(installer.MARKER_CONTENT)
-        for state in (pending.replace(b'"26542162"', b'"1"'),
+        for state in (pending.replace(info.SUPPORTED_BUILD.encode(), b'1'),
                       pending.replace(b'"StateFlags" "6"', b'"StateFlags" "6"\n "InstalledDepots" { "1" {} }'),
                       pending.replace(b'"StateFlags" "6"', b'"StateFlags" "6"\n "TargetBuildID" "1"')):
             self.manifest.write_bytes(state)

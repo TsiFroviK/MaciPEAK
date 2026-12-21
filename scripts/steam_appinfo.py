@@ -6,6 +6,7 @@ import zlib
 
 
 APP_ID = 3527290
+SUPPORTED_BUILD = "27441198"
 LAUNCH = "PEAK.app"
 LEGACY_LAUNCH = "PEAK.app/Contents/MacOS/PEAK"
 DESCRIPTION = "MaciPEAK (Metal)"
@@ -161,8 +162,10 @@ def patch_record(raw, keys, remove, apple_silicon):
         build = uint(public_build[1], 0)
     else:
         build = int(public_build[1].rstrip(b"\0"))
-    if not remove and build != 26542162:
-        raise ValueError("Steam's current public PEAK build %s differs from MaciPEAK's supported build 26542162." % build)
+    if not remove and str(build) != SUPPORTED_BUILD:
+        raise ValueError("Steam's current public PEAK build %s differs from MaciPEAK's supported build %s. "
+                         "Open PEAK in the Steam library to refresh the catalog and retry."
+                         % (build, SUPPORTED_BUILD))
     if common["name"] != string("PEAK") or config["installdir"] != string("PEAK"):
         raise ValueError("Unexpected PEAK game identity or install directory.")
     if "osextended" not in common:

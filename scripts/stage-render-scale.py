@@ -1,4 +1,4 @@
-"""Adjust the Medium render scale in a staged PEAK 3.1.0 macOS app."""
+"""Adjust the Medium render scale in a staged PEAK 3.2.0 macOS app."""
 
 import hashlib
 import os
@@ -10,10 +10,10 @@ import tempfile
 
 
 # stage-graphics.sh has already normalized the map filename pattern for macOS.
-STAGED_SHA256 = "5ff0321099a9d11b50619078d2fe490fcfeadafe3732df6c231d28cef3273deb"
-PATCHED_SHA256 = "d09fe1eb2e01e9c0aa9bd770794104c74cefa14c20be76500dfe7d51c63badab"
+STAGED_SHA256 = "feedc4bb4e803fe9f80c68ebd439d0104619fb762d5bde1afe9028999e70e29b"
+PATCHED_SHA256 = "7c5eb961738e5c0c880efe9e3154276d2a6374d8da06bb7565541cf4ba53a189"
 # RenderScaleSetting.GetRenderScale, Medium arm in the pinned managed assembly.
-MEDIUM_OPCODE_OFFSET = 0x4A358
+MEDIUM_OPCODE_OFFSET = 0x4AA80
 STOCK_INSTRUCTION = b"\x22" + struct.pack("<f", 0.4)  # CIL ldc.r4
 METAL_INSTRUCTION = b"\x22" + struct.pack("<f", 0.65)
 
@@ -31,7 +31,7 @@ def stage(assembly):
         return
     end = MEDIUM_OPCODE_OFFSET + len(STOCK_INSTRUCTION)
     if digest != STAGED_SHA256 or data[MEDIUM_OPCODE_OFFSET:end] != STOCK_INSTRUCTION:
-        raise ValueError("unsupported PEAK 3.1.0 managed assembly")
+        raise ValueError("unsupported PEAK 3.2.0 managed assembly")
     result = data[:MEDIUM_OPCODE_OFFSET] + METAL_INSTRUCTION + data[end:]
     if hashlib.sha256(result).hexdigest() != PATCHED_SHA256:
         raise ValueError("unexpected PEAK render scale patch result")

@@ -4,7 +4,7 @@
 
 [Инструкция на русском](README.ru.md)
 
-Build a native macOS `PEAK.app` from your own Windows Steam installation of **PEAK 3.1.0, BuildID 26542162**. The builder supports Apple silicon and Intel. This is an unofficial community project.
+Build a native macOS `PEAK.app` from your own Windows Steam installation of **PEAK 3.2.0, BuildID 27441198**. The builder supports Apple silicon and Intel. This is an unofficial community project.
 
 ## Performance
 
@@ -14,7 +14,7 @@ Build a native macOS `PEAK.app` from your own Windows Steam installation of **PE
 | --- | ---: | ---: |
 | MacBook Air M1 | ~40 FPS | ~52 FPS |
 
-Approximate frame rates from the airport scene.
+Approximate frame rates measured in the airport scene in PEAK 3.1.0.
 
 <details>
 <summary>Graphics settings used for the comparison</summary>
@@ -39,16 +39,20 @@ Approximate frame rates from the airport scene.
 
 ## Get the Windows game files on a Mac
 
-If you have PEAK 3.1.0 (BuildID 26542162) installed on Windows, copy the complete `steamapps/common/PEAK` folder to your Mac or an external drive. You can also download the same Windows build directly through Steam on macOS.
+If you have PEAK 3.2.0 (BuildID 27441198) installed on Windows, copy the complete `steamapps/common/PEAK` folder to your Mac or an external drive. If `version.txt` still starts with `3.1.0`, verify the game files in Steam and let the update finish before copying. You can also download the same Windows build directly through Steam on macOS.
 
 1. Open Steam on your Mac and sign in to the account that owns PEAK. To open Steam's **Console** tab, run `open 'steam://open/console'` in Terminal.
-2. Enter the following command in the **Steam Console**. It selects the Windows depot and pins the manifest for the supported build. Steam needs about 15.3 GiB for the downloaded files.
+2. Enter the following command in the **Steam Console**. It selects the Windows depot and pins the manifest for the supported build. Steam needs about 15.4 GiB for the downloaded files.
 
    ```text
-   download_depot 3527290 3527291 719488143636267246
+   download_depot 3527290 3527291 3540734210159906971
    ```
 
 3. Wait for `Depot download complete`. Steam prints the full path to `depot_3527291`. Select that folder in MaciPEAK Builder or pass its path to `sh build.sh --game`. It should contain `PEAK.exe`, `version.txt` and `PEAK_Data`.
+
+## Upgrading from PEAK 3.1.0
+
+Updating the builder leaves your installed game unchanged. Quit PEAK and move the old `PEAK.app` out of `steamapps/common/PEAK` to a backup folder on the same volume. Leave the other files in place. Open PEAK's Library page in Steam to refresh its game information, then build from the complete Windows 3.2.0 folder using either method below. MaciPEAK updates its Steam registration after the new app is built.
 
 ## With MaciPEAK Builder
 

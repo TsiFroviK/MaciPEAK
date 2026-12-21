@@ -125,7 +125,7 @@ def plan_serialized(read, size, name, graphics):
             player_settings_count += 1
             if schema != PLAYER_SETTINGS_TYPE or old_size != 896:
                 raise ValueError("unsupported PEAK PlayerSettings layout")
-            # fullscreenMode in the supported 3.1.0 layout. Unity uses this default
+            # fullscreenMode in the supported 3.2.0 layout. Unity uses this default
             # on first launch and restores the player's saved window mode thereafter.
             mode_at = offset + 464
             mode = struct.unpack("<i", read(mode_at, 4))[0]

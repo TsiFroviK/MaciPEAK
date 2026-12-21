@@ -14,15 +14,15 @@ import subprocess
 import sys
 import tempfile
 
-from steam_appinfo import APP_ID, cache_path, patch_cache
+from steam_appinfo import APP_ID, SUPPORTED_BUILD, cache_path, patch_cache
 
 
 APP = str(APP_ID)
 MANIFEST = "appmanifest_%s.acf" % APP
 MARKER = ".macipeak-steam-manifest"
 MARKER_CONTENT = b"MaciPEAK local install v1\n"
-SUPPORTED_BUILD = "26542162"
-SUPPORTED_VERSION = "3.1.0"
+PREVIOUS_BUILD = "26542162"
+SUPPORTED_VERSION = "3.2.0"
 ARCHITECTURES = {"arm64": {"arm64"}, "x86_64": {"x86_64"}, "universal": {"arm64", "x86_64"}}
 TOKEN = re.compile(r'\s+|//[^\r\n]*|"(?:\\.|[^"\\])*"|[{}]')
 
@@ -104,9 +104,12 @@ def native_executable(app):
         raise ValueError("The MaciPEAK application contains a redirected executable or Info.plist: %s" % app)
     plist = plistlib.loads(plist_path.read_bytes())
     if (not isinstance(plist, dict) or plist.get("CFBundleIdentifier") != "local.peak.macport"
-            or plist.get("CFBundleExecutable") != "PEAK"
-            or plist.get("CFBundleShortVersionString") != SUPPORTED_VERSION or not executable.is_file()):
+            or plist.get("CFBundleExecutable") != "PEAK" or not executable.is_file()):
         raise ValueError("Expected a complete MaciPEAK %s application at %s" % (SUPPORTED_VERSION, app))
+    if plist.get("CFBundleShortVersionString") != SUPPORTED_VERSION:
+        raise ValueError("The installed PEAK.app is version %s. Move %s to a backup folder first, "
+                         "then build from the Windows files for PEAK %s."
+                         % (plist.get("CFBundleShortVersionString", "unknown"), app, SUPPORTED_VERSION))
     return executable
 
 
@@ -161,7 +164,7 @@ def choose_library(steam, requested, raw):
     return folder
 
 
-def library_update(raw, folder, content_id, size, remove=False, label=""):
+def library_update(raw, folder, content_id, size, remove=False, label="", refresh_size=False):
     text = document(raw)
     root, libs = read_libraries(raw)
     if folder not in libs:
@@ -177,13 +180,16 @@ def library_update(raw, folder, content_id, size, remove=False, label=""):
         entry = libs[folder][1]
         apps = entry["apps"]
         if APP in apps[0]:
-            if not remove:
-                return raw
             _, value_start, stop = apps[0][APP]
-            # Locate exactly the matched key/value, excluding adjacent fields.
-            key_start = text.rfind(quoted(APP), apps[1], value_start)
-            assert key_start >= apps[1]
-            text = text[:key_start] + text[stop:]
+            if remove:
+                # Locate exactly the matched key/value, excluding adjacent fields.
+                key_start = text.rfind(quoted(APP), apps[1], value_start)
+                assert key_start >= apps[1]
+                text = text[:key_start] + text[stop:]
+            elif refresh_size:
+                text = text[:value_start] + quoted(size) + text[stop:]
+            else:
+                return raw
         elif remove:
             return raw
         else:
@@ -253,12 +259,15 @@ def register(steam, requested, files, remove, expected_arch=None):
                 build = state["buildid"][0]
                 flags = int(state["StateFlags"][0])
                 target = state.get("TargetBuildID", (build,))[0]
-                # Steam can retain the pending Windows download after a user
-                # turns compatibility off. Restore only our own empty manifest.
+                # The native app and Steam catalog already match the new build.
+                # Migrate only a MaciPEAK receipt with no installed Windows depots.
                 update_progress = 0x100 | 0x200 | 0x400  # queued, paused, started
-                repair_manifest = (owned and installed_depots == {} and (flags & ~update_progress) == 0x6
-                                   and target in ("0", SUPPORTED_BUILD))
-                if build != SUPPORTED_BUILD or (flags != 4 and not repair_manifest):
+                pending = (flags & ~update_progress) == 0x6
+                upgrade = build == PREVIOUS_BUILD and flags == 4
+                repair_manifest = (owned and installed_depots == {} and (upgrade or pending)
+                                   and build in (PREVIOUS_BUILD, SUPPORTED_BUILD)
+                                   and target in ("0", build, SUPPORTED_BUILD))
+                if (build != SUPPORTED_BUILD or flags != 4) and not repair_manifest:
                     raise ValueError("The existing Steam PEAK install has a pending or different build.")
             # A subsequent regular Steam installation may adopt this directory.
             # Preserve its manifest and library membership when removing MaciPEAK.
@@ -282,7 +291,8 @@ def register(steam, requested, files, remove, expected_arch=None):
         content_id = next(iter(content_ids), str(secrets.randbits(63) or 1))
         if not remove or owned:
             for file in files:
-                changes[file] = library_update(old[file], folder, content_id, size, remove, label)
+                changes[file] = library_update(old[file], folder, content_id, size, remove, label,
+                                               refresh_size=repair_manifest)
             if not remove and (old[manifest] is None or repair_manifest):
                 changes[marker] = MARKER_CONTENT
                 changes[manifest] = new_manifest(size)
