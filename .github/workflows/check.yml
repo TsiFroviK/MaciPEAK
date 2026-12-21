@@ -7,7 +7,12 @@ permissions:
 
 jobs:
   check:
-    runs-on: macos-latest
+    # Check branches on Intel and release tags on Apple silicon. A manual
+    # rerun uses the other pool if GitHub could not allocate the first host.
+    runs-on: >-
+      ${{ ((github.ref_type == 'tag' && github.run_attempt == 1) ||
+           (github.ref_type != 'tag' && github.run_attempt > 1))
+          && 'macos-latest' || 'macos-15-intel' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,6 +36,7 @@ jobs:
           xcrun clang -fobjc-arc -framework Foundation gui/ReleaseUpdate.m gui/test-release-update.m -o "$RUNNER_TEMP/test-release-update"
           "$RUNNER_TEMP/test-release-update"
       - name: Test English and Russian builder controls
+        timeout-minutes: 3
         run: |
           fixture="$RUNNER_TEMP/TestBuilder.app/Contents"
           mkdir -p "$fixture/MacOS"
