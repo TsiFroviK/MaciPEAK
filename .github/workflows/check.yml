@@ -7,9 +7,8 @@ permissions:
 
 jobs:
   check:
-    # Build both slices on Intel. A rerun uses the Apple silicon pool so
-    # a capacity failure can be retried on a different set of hosts.
-    runs-on: ${{ github.run_attempt > 1 && 'macos-latest' || 'macos-26-intel' }}
+    runs-on: macos-15-intel
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,13 +32,16 @@ jobs:
           xcrun clang -fobjc-arc -framework Foundation gui/ReleaseUpdate.m gui/test-release-update.m -o "$RUNNER_TEMP/test-release-update"
           "$RUNNER_TEMP/test-release-update"
       - name: Test English and Russian builder controls
+        timeout-minutes: 2
         run: |
           fixture="$RUNNER_TEMP/TestBuilder.app/Contents"
           mkdir -p "$fixture/MacOS"
           cp gui/Info.plist "$fixture/Info.plist"
           xcrun clang -fobjc-arc -framework Cocoa gui/test-builder-language.m \
             gui/ReleaseUpdate.m gui/InstallUpdate.m -o "$fixture/MacOS/MaciPEAK Builder"
+          echo "Checking English controls on $(uname -m)"
           "$fixture/MacOS/MaciPEAK Builder" -AppleLanguages '(en-US)' -MPExpectedLanguage en
+          echo "Checking Russian controls on $(uname -m)"
           "$fixture/MacOS/MaciPEAK Builder" -AppleLanguages '(ru-RU)' -MPExpectedLanguage ru
       - name: Build and verify the release disk image
         run: |
