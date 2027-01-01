@@ -29,6 +29,8 @@ jobs:
         run: /bin/sh build.sh --help
       - name: Test Steam catalog and library registration
         run: python3 scripts/test-steam-install.py
+      - name: Test inline Metal samplers
+        run: python3 scripts/test-metal-samplers.py
       - name: Verify architecture selection
         run: sh scripts/test-arch.sh
       - name: Test GitHub release metadata

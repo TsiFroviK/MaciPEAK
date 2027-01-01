@@ -51,7 +51,7 @@ for name in bcl-6000.3.15f1.sha256 eos-memory.c extract-voice-sdk.py fetch-depen
     steam_appinfo.py steam-install.py test-opus.py unity-mono-profile.py xar-member.py; do
     cp "$root/scripts/$name" "$payload/scripts/"
 done
-for name in metal_compute metal_constant_layout metal_resource_bindings metal_shader_parameters metal_shaders \
+for name in metal_compute metal_constant_layout metal_resource_bindings metal_samplers metal_shader_parameters metal_shaders \
     prepare_content shader_tools unityfs_maps; do
     cp "$root/tools/$name.py" "$payload/tools/"
 done
