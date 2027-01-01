@@ -82,7 +82,7 @@ def packed_constants(raw):
 
     if word() != 202012090:
         raise ValueError("unsupported Unity shader parameter format")
-    definitions, bindings, sizes, offsets = [], {}, [], []
+    definitions, bindings, sizes, offsets, samplers = [], {}, [], [], []
     for _ in range(word()):
         buffer = name()
         size_pos = pos
@@ -113,14 +113,16 @@ def packed_constants(raw):
         widths = {0: 3, 1: 2, 2: 2, 4: 2}
         if kind == 1:
             bindings[buffer] = unpack_from("<I", raw, pos)[0]
+        elif kind == 4:  # Inline sampler: slot, encoded state.
+            samplers.append(unpack_from("<2I", raw, pos))
         pos += 4 * widths[kind]
     if pos != len(raw):
         raise ValueError("invalid shader constant table")
-    return definitions, bindings, sizes, offsets
+    return definitions, bindings, sizes, offsets, tuple(samplers)
 
 
 def rewrite_packed_constants(raw, info, layout):
-    _, _, sizes, offsets = info
+    _, _, sizes, offsets, _ = info
     data = bytearray(raw)
     for buffer, pos in sizes:
         if buffer in layout.changed:

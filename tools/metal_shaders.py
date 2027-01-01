@@ -12,6 +12,7 @@ from pathlib import Path
 from lz4.block import compress, decompress
 from metal_resource_bindings import lower_buffer_resources, metal_buffer_slot, remap_fragment_outputs
 from metal_shader_parameters import remap_parameters, packed_constants, rewrite_packed_constants
+from metal_samplers import common_samplers, inline_samplers
 from metal_constant_layout import ConstantLayout, common_constants, rewrite_constants
 
 
@@ -99,7 +100,7 @@ constant bool peak_emulate = !peak_fetch;
     return msl.replace("using namespace metal;", "using namespace metal;\n" + constants, 1)
 
 
-def metal_program(raw, tools, framebuffer_inputs=(), constants=()):
+def metal_program(raw, tools, framebuffer_inputs=(), constants=(), samplers=()):
     version, kind = struct.unpack_from("<II", raw)
     if version != 202012090 or kind not in METAL_KIND:
         raise ValueError("unexpected DXBC program entry")
@@ -122,6 +123,7 @@ def metal_program(raw, tools, framebuffer_inputs=(), constants=()):
         raise ValueError("MSL stage differs from the DXBC stage")
     msl = lower_buffer_resources(msl, stage)
     msl = rewrite_constants(msl, constants)
+    msl = inline_samplers(msl, samplers)
     if stage == 24:
         msl = remap_fragment_outputs(msl)
         if framebuffer_inputs:
@@ -208,8 +210,8 @@ def convert_shader(tree, tools):
     layout = ConstantLayout(definitions)
     program_indices = {}
 
-    def program_for(index, inputs, constants):
-        key = index, inputs, constants
+    def program_for(index, inputs, constants, samplers):
+        key = index, inputs, constants, samplers
         if key not in program_indices:
             target = index
             if target in programs:
@@ -253,6 +255,7 @@ def convert_shader(tree, tools):
                 if name in ("Vertex", "Fragment"):
                     stage = 23 if name == "Vertex" else 24
                     common_defs, common_slots = common_info[id(program)]
+                    shared_samplers = common_samplers(program["m_CommonParameters"])
                     layout.common(program["m_CommonParameters"], names)
                     for binding in program["m_CommonParameters"]["m_BufferParams"]:
                         binding["m_Index"] = metal_buffer_slot(stage, "t", binding["m_Index"])
@@ -268,18 +271,19 @@ def convert_shader(tree, tools):
                         inputs = framebuffer_by_parameter[parameter]
                         constants = ()
                         if layout.changed:
-                            local_defs, local_slots, _, _ = packed_info[old_parameter]
+                            local_defs, local_slots, _, _, _ = packed_info[old_parameter]
                             constants = layout.program(common_defs + local_defs, {**common_slots, **local_slots})
-                        choice["m_BlobIndex"] = program_for(choice["m_BlobIndex"], inputs, constants)
+                        samplers = shared_samplers + packed_info[old_parameter][4]
+                        choice["m_BlobIndex"] = program_for(choice["m_BlobIndex"], inputs, constants, samplers)
                         choice["m_GpuProgramType"] = METAL_KIND[choice["m_GpuProgramType"]]
     total = count + len(extra_entries)
     result = bytearray(4 + 12 * total)
     struct.pack_into("<I", result, 0, total)
     for i in range(total):
         if i in programs:
-            source, inputs, constants = programs[i]
+            source, inputs, constants, samplers = programs[i]
             start, size, segment = entries[source]
-            raw = metal_program(segments[segment][start:start + size], tools, inputs, constants)
+            raw = metal_program(segments[segment][start:start + size], tools, inputs, constants, samplers)
         elif i in parameters:
             raw = parameters[i]
         elif i < count:
